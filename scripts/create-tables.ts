@@ -1,9 +1,11 @@
 import {
   CreateTableCommand,
   CreateTableCommandInput,
+  DescribeTableCommand,
   DynamoDBClient,
   ListTablesCommand,
   waitUntilTableExists,
+  UpdateTableCommand,
 } from '@aws-sdk/client-dynamodb';
 
 const client = new DynamoDBClient({
@@ -24,6 +26,7 @@ const tables: CreateTableCommandInput[] = [
       { AttributeName: 'flightNumber', KeyType: 'HASH' },
       { AttributeName: 'departureDate', KeyType: 'RANGE' },
     ],
+    StreamSpecification: { StreamEnabled: true, StreamViewType: 'NEW_IMAGE' },
   },
   {
     TableName: 'bookings',
@@ -42,7 +45,24 @@ async function main(): Promise<void> {
     const name = table.TableName!;
 
     if (existing.includes(name)) {
+      const { Table: current } = await client.send(
+        new DescribeTableCommand({ TableName: name }),
+      );
+
+      if (
+        table.StreamSpecification &&
+        !current?.StreamSpecification?.StreamEnabled
+      ) {
+        await client.send(
+          new UpdateTableCommand({
+            TableName: name,
+            StreamSpecification: table.StreamSpecification,
+          }),
+        );
+      }
+
       console.log(`Table "${name}" already exists, skipping`);
+
       continue;
     }
 
