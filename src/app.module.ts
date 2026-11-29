@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
@@ -6,6 +7,7 @@ import { AppService } from './app.service';
 import { FlightsModule } from './flights/flights.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { AirportsModule } from './airports/airports.module';
+import { DomainErrorFilter } from './common/filters/domain-error.filter';
 
 @Module({
   imports: [
@@ -53,6 +55,10 @@ import { AirportsModule } from './airports/airports.module';
     AirportsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Registers the filter for every controller in the app
+    { provide: APP_FILTER, useClass: DomainErrorFilter },
+  ],
 })
 export class AppModule {}

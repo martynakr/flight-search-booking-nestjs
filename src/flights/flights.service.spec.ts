@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { FlightsService } from './flights.service';
+import { FlightsSearchRepository } from './search/flights-search.repository';
 import { FlightsRepository } from './flights.repository';
 import { AirportsService } from '../airports/airports.service';
 import { Airport } from '../airports/airport.entity';
@@ -32,11 +33,13 @@ const melbourneToSydneyFlights = (fixtureFlights as Flight[]).filter(
 
 describe('FlightsService', () => {
   let service: FlightsService;
-  let flightsRepository: { search: jest.Mock };
+  let flightsSearchRepository: { search: jest.Mock };
+  let flightsRepository: { findOne: jest.Mock };
   let airportsService: { findByCode: jest.Mock };
 
   beforeEach(async () => {
-    flightsRepository = { search: jest.fn().mockResolvedValue([]) };
+    flightsSearchRepository = { search: jest.fn().mockResolvedValue([]) };
+    flightsRepository = { findOne: jest.fn() };
     airportsService = {
       findByCode: jest.fn((code: string) =>
         [melbourne, sydney].find((airport) => airport.code === code),
@@ -46,8 +49,9 @@ describe('FlightsService', () => {
     const module = await Test.createTestingModule({
       providers: [
         FlightsService,
-        { provide: FlightsRepository, useValue: flightsRepository },
+        { provide: FlightsSearchRepository, useValue: flightsSearchRepository },
         { provide: AirportsService, useValue: airportsService },
+        { provide: FlightsRepository, useValue: flightsRepository },
       ],
     }).compile();
 
@@ -72,7 +76,7 @@ describe('FlightsService', () => {
     await expect(result).rejects.toThrow(
       'origin and destination must be different',
     );
-    expect(flightsRepository.search).not.toHaveBeenCalled();
+    expect(flightsSearchRepository.search).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown origin', async () => {
@@ -84,7 +88,7 @@ describe('FlightsService', () => {
 
     await expect(result).rejects.toThrow(ServiceValidationError);
     await expect(result).rejects.toThrow('Unknown airport: XYZ');
-    expect(flightsRepository.search).not.toHaveBeenCalled();
+    expect(flightsSearchRepository.search).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown destination', async () => {
@@ -96,7 +100,7 @@ describe('FlightsService', () => {
 
     await expect(result).rejects.toThrow(ServiceValidationError);
     await expect(result).rejects.toThrow('Unknown airport: XYZ');
-    expect(flightsRepository.search).not.toHaveBeenCalled();
+    expect(flightsSearchRepository.search).not.toHaveBeenCalled();
   });
 
   it('rejects a date in the past', async () => {
@@ -108,7 +112,7 @@ describe('FlightsService', () => {
 
     await expect(result).rejects.toThrow(ServiceValidationError);
     await expect(result).rejects.toThrow('date must not be in the past');
-    expect(flightsRepository.search).not.toHaveBeenCalled();
+    expect(flightsSearchRepository.search).not.toHaveBeenCalled();
   });
 
   it('allows today at the origin', async () => {
@@ -118,7 +122,7 @@ describe('FlightsService', () => {
       date: '2026-11-28',
     });
 
-    expect(flightsRepository.search).toHaveBeenCalled();
+    expect(flightsSearchRepository.search).toHaveBeenCalled();
   });
 
   it('uses "today" at the origin, not in UTC', async () => {
@@ -139,7 +143,7 @@ describe('FlightsService', () => {
       destination: 'SYD',
       date: '2026-11-29',
     });
-    expect(flightsRepository.search).toHaveBeenCalled();
+    expect(flightsSearchRepository.search).toHaveBeenCalled();
   });
 
   it('searches one local day at the origin, in UTC', async () => {
@@ -149,7 +153,7 @@ describe('FlightsService', () => {
       date: '2026-12-01',
     });
 
-    expect(flightsRepository.search).toHaveBeenCalledWith({
+    expect(flightsSearchRepository.search).toHaveBeenCalledWith({
       origin: 'MEL',
       destination: 'SYD',
       departureFromUtc: '2026-11-30T13:00:00.000Z',
@@ -165,7 +169,7 @@ describe('FlightsService', () => {
       date: '2027-04-04',
     });
 
-    expect(flightsRepository.search).toHaveBeenCalledWith({
+    expect(flightsSearchRepository.search).toHaveBeenCalledWith({
       origin: 'MEL',
       destination: 'SYD',
       departureFromUtc: '2027-04-03T13:00:00.000Z',
@@ -174,7 +178,7 @@ describe('FlightsService', () => {
   });
 
   it('returns the flights from the repository', async () => {
-    flightsRepository.search.mockResolvedValue(melbourneToSydneyFlights);
+    flightsSearchRepository.search.mockResolvedValue(melbourneToSydneyFlights);
 
     const flights = await service.searchFlights({
       origin: 'MEL',

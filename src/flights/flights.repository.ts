@@ -1,42 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { ElasticsearchService } from '@nestjs/elasticsearch';
 import { Flight } from './flight.entity';
-import { FLIGHTS_INDEX } from './search/flights-index';
-
-export interface FlightSearchCriteria {
-  origin: string;
-  destination: string;
-  departureFromUtc: string;
-  departureToUtc: string;
-}
+import { DynamoDBDocumentClient, GetCommand } from '@aws-sdk/lib-dynamodb';
 
 @Injectable()
 export class FlightsRepository {
-  constructor(private readonly elasticsearch: ElasticsearchService) {}
+  constructor(private readonly client: DynamoDBDocumentClient) {}
 
-  async search(criteria: FlightSearchCriteria): Promise<Flight[]> {
-    const response = await this.elasticsearch.search<Flight>({
-      index: FLIGHTS_INDEX,
-      size: 100,
-      sort: [{ departureAtUtc: 'asc' }],
-      query: {
-        bool: {
-          filter: [
-            { term: { origin: criteria.origin } },
-            { term: { destination: criteria.destination } },
-            {
-              range: {
-                departureAtUtc: {
-                  gte: criteria.departureFromUtc,
-                  lt: criteria.departureToUtc,
-                },
-              },
-            },
-          ],
-        },
-      },
-    });
+  async findOne(
+    flightNumber: string,
+    departureDate: string,
+  ): Promise<Flight | undefined> {
+    const result = await this.client.send(
+      new GetCommand({
+        TableName: 'flights',
+        Key: { flightNumber, departureDate },
+      }),
+    );
 
-    return response.hits.hits.map((hit) => hit._source);
+    return result.Item as Flight | undefined;
   }
 }

@@ -2,15 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { DateTime } from 'luxon';
 import { SearchFlightQuery } from './dto/search-flight-query.dto';
 import { ServiceValidationError } from '../common/errors/service-validation.error';
-import { FlightsRepository } from './flights.repository';
+import { FlightsSearchRepository } from './search/flights-search.repository';
 import { AirportsService } from '../airports/airports.service';
 import { Flight } from './flight.entity';
+import { FlightsRepository } from './flights.repository';
+import { NotFoundError } from '../common/errors/not-found.error';
 
 @Injectable()
 export class FlightsService {
   constructor(
-    private readonly flightsRepository: FlightsRepository,
+    private readonly flightsSearchRepository: FlightsSearchRepository,
     private readonly airportsService: AirportsService,
+    private readonly flightsRepository: FlightsRepository,
   ) {}
   public async searchFlights(query: SearchFlightQuery): Promise<Flight[]> {
     if (query.destination === query.origin) {
@@ -39,11 +42,29 @@ export class FlightsService {
     }).startOf('day');
     const end = start.plus({ days: 1 });
 
-    return this.flightsRepository.search({
+    return this.flightsSearchRepository.search({
       origin: origin.code,
       destination: destination.code,
       departureFromUtc: start.toUTC().toISO(),
       departureToUtc: end.toUTC().toISO(),
     });
+  }
+
+  public async findFlight(
+    flightNumber: string,
+    departureDate: string,
+  ): Promise<Flight> {
+    const flight = await this.flightsRepository.findOne(
+      flightNumber,
+      departureDate,
+    );
+
+    if (!flight) {
+      throw new NotFoundError(
+        `Flight ${flightNumber} on ${departureDate} not found`,
+      );
+    }
+
+    return flight;
   }
 }
