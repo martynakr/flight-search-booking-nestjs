@@ -51,7 +51,7 @@ export class BookingsService {
         passengerFirstName: dto.passengerFirstName,
         passengerLastName: dto.passengerLastName,
         contactEmail: dto.contactEmail,
-        status: 'CONFIRMED',
+        status: 'PENDING_PAYMENT',
         priceCents: flight.priceCents,
         currency: flight.currency,
         createdAt: new Date().toISOString(),

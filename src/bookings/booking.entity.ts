@@ -1,6 +1,6 @@
 import { Currency } from '../flights/flight.entity';
 
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'PENDING_PAYMENT';
 
 export interface Booking {
   bookingRef: string;

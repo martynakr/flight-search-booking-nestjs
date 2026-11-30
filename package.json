@@ -22,7 +22,8 @@
     "db:seed": "ts-node scripts/seed-flights.ts",
     "search:create-index": "ts-node scripts/create-search-index.ts",
     "search:reindex": "ts-node scripts/reindex-flights.ts",
-    "search:sync": "ts-node scripts/sync-search.ts"
+    "search:sync": "ts-node scripts/sync-search.ts",
+    "flights:set-price": "ts-node scripts/set-price.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1178.0",
