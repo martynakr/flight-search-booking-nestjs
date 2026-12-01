@@ -8,6 +8,7 @@ import { FlightsModule } from './flights/flights.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { AirportsModule } from './airports/airports.module';
 import { DomainErrorFilter } from './common/filters/domain-error.filter';
+import { QuotesModule } from './quotes/quotes.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { DomainErrorFilter } from './common/filters/domain-error.filter';
     FlightsModule,
     BookingsModule,
     AirportsModule,
+    QuotesModule,
   ],
   controllers: [AppController],
   providers: [

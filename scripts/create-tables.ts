@@ -2,10 +2,12 @@ import {
   CreateTableCommand,
   CreateTableCommandInput,
   DescribeTableCommand,
+  DescribeTimeToLiveCommand,
   DynamoDBClient,
   ListTablesCommand,
   waitUntilTableExists,
   UpdateTableCommand,
+  UpdateTimeToLiveCommand,
 } from '@aws-sdk/client-dynamodb';
 
 const client = new DynamoDBClient({
@@ -34,7 +36,41 @@ const tables: CreateTableCommandInput[] = [
     AttributeDefinitions: [{ AttributeName: 'bookingRef', AttributeType: 'S' }],
     KeySchema: [{ AttributeName: 'bookingRef', KeyType: 'HASH' }],
   },
+  {
+    TableName: 'quotes',
+    BillingMode: 'PAY_PER_REQUEST',
+    AttributeDefinitions: [{ AttributeName: 'quoteId', AttributeType: 'S' }],
+    KeySchema: [{ AttributeName: 'quoteId', KeyType: 'HASH' }],
+  },
 ];
+
+// TTL is not part of CreateTable. It is turned on with a separate call, after the table exists
+const ttlAttributes: Record<string, string> = {
+  quotes: 'expiresAt',
+};
+
+async function enableTtl(tableName: string): Promise<void> {
+  const attributeName = ttlAttributes[tableName];
+  if (!attributeName) {
+    return;
+  }
+
+  // Turning TTL on when it is already on is an error, so check first
+  const { TimeToLiveDescription } = await client.send(
+    new DescribeTimeToLiveCommand({ TableName: tableName }),
+  );
+  if (TimeToLiveDescription?.TimeToLiveStatus === 'ENABLED') {
+    return;
+  }
+
+  await client.send(
+    new UpdateTimeToLiveCommand({
+      TableName: tableName,
+      TimeToLiveSpecification: { Enabled: true, AttributeName: attributeName },
+    }),
+  );
+  console.log(`TTL on "${tableName}.${attributeName}" enabled`);
+}
 
 async function main(): Promise<void> {
   const { TableNames: existing = [] } = await client.send(
@@ -63,6 +99,7 @@ async function main(): Promise<void> {
 
       console.log(`Table "${name}" already exists, skipping`);
 
+      await enableTtl(name);
       continue;
     }
 
@@ -72,6 +109,8 @@ async function main(): Promise<void> {
       { TableName: name },
     );
     console.log(`Table "${name}" created`);
+
+    await enableTtl(name);
   }
 }
 
