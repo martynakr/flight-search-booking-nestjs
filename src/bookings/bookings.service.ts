@@ -58,7 +58,7 @@ export class BookingsService {
       };
 
       try {
-        await this.bookingsRepository.createBooking(booking);
+        await this.bookingsRepository.save(booking);
         return booking;
       } catch (error) {
         if (!(error instanceof BookingRefTakenError)) {

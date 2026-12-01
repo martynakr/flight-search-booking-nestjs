@@ -18,7 +18,7 @@ export class BookingRefTakenError extends Error {
 export class BookingsRepository {
   constructor(private readonly client: DynamoDBDocumentClient) {}
 
-  async createBooking(booking: Booking): Promise<void> {
+  async save(booking: Booking): Promise<void> {
     try {
       await this.client.send(
         new TransactWriteCommand({

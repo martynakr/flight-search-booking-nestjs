@@ -1,16 +1,13 @@
-import { Transform } from 'class-transformer';
 import { Matches } from 'class-validator';
 import { IsDateOnly } from '../../common/validators/is-date-only.decorator';
-
-const toUpperCase = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.toUpperCase() : value;
+import { ToUpperCase } from '../../common/transformers/to-upper-case.decorator';
 
 export class SearchFlightQuery {
-  @Transform(toUpperCase)
+  @ToUpperCase()
   @Matches(/^[A-Z]{3}$/, { message: 'origin must be a 3-letter airport code' })
   origin: string;
 
-  @Transform(toUpperCase)
+  @ToUpperCase()
   @Matches(/^[A-Z]{3}$/, {
     message: 'destination must be a 3-letter airport code',
   })

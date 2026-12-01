@@ -1,12 +1,9 @@
-import { Transform } from 'class-transformer';
 import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { IsDateOnly } from '../../common/validators/is-date-only.decorator';
-
-const toUpperCase = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.toUpperCase() : value;
+import { ToUpperCase } from '../../common/transformers/to-upper-case.decorator';
 
 export class CreateBookingDto {
-  @Transform(toUpperCase)
+  @ToUpperCase()
   @IsString()
   @IsNotEmpty()
   flightNumber: string;
