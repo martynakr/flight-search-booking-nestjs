@@ -1,6 +1,7 @@
 # Flight Search & Booking
 
-[![CI](https://github.com/martynakr/flight-search-booking-nestjs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/martynakr/flight-search-booking-nestjs/actions/workflows/ci.yml)
+[![Backend](https://github.com/martynakr/flight-search-booking-nestjs/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/martynakr/flight-search-booking-nestjs/actions/workflows/backend.yml)
+[![Frontend](https://github.com/martynakr/flight-search-booking-nestjs/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/martynakr/flight-search-booking-nestjs/actions/workflows/frontend.yml)
 
 A flight search and booking API built with NestJS and TypeScript.
 DynamoDB stores flights and bookings. Elasticsearch searches flights.
