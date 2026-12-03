@@ -1,4 +1,3 @@
-import type { ComponentType } from 'react';
 import { expect, fn } from 'storybook/test';
 import preview from '../../.storybook/preview';
 import { Button } from './Button';
