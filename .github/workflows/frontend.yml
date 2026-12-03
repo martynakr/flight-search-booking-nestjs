@@ -31,3 +31,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Install browser for tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Storybook tests
+        run: npm test
