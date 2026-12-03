@@ -1,15 +1,15 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
-import { IsDateOnly } from '../../common/validators/is-date-only.decorator';
-import { ToUpperCase } from '../../common/transformers/to-upper-case.decorator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateBookingDto {
-  @ToUpperCase()
-  @IsString()
-  @IsNotEmpty()
-  flightNumber: string;
-
-  @IsDateOnly()
-  departureDate: string;
+  // The quote holds the flight and the price, so they are not sent again
+  @IsUUID()
+  quoteId: string;
 
   @IsString()
   @IsNotEmpty()

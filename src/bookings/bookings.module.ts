@@ -2,11 +2,11 @@ import { Module } from '@nestjs/common';
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
 import { BookingsRepository } from './bookings.repository';
-import { FlightsModule } from '../flights/flights.module';
+import { QuotesModule } from '../quotes/quotes.module';
 import { DynamoDBModule } from '../dynamodb/dynamodb.module';
 
 @Module({
-  imports: [FlightsModule, DynamoDBModule],
+  imports: [QuotesModule, DynamoDBModule],
   controllers: [BookingsController],
   providers: [BookingsService, BookingsRepository],
 })

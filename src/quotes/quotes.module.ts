@@ -9,5 +9,6 @@ import { FlightsModule } from '../flights/flights.module';
   imports: [DynamoDBModule, FlightsModule],
   controllers: [QuotesController],
   providers: [QuotesService, QuotesRepository],
+  exports: [QuotesService],
 })
 export class QuotesModule {}

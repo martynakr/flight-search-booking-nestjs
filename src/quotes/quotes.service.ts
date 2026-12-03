@@ -54,4 +54,18 @@ export class QuotesService {
     await this.quotesRepository.save(quote);
     return quote;
   }
+
+  // An expired quote can still be in the table, because TTL deletes it later. So expiry is checked by the caller
+  public async findQuote(quoteId: string): Promise<Quote> {
+    const quote = await this.quotesRepository.findById(quoteId);
+
+    if (!quote) {
+      throw new NotFoundError(`Quote ${quoteId} not found`);
+    }
+    return quote;
+  }
+
+  public isExpired(quote: Quote): boolean {
+    return quote.expiresAt <= DateTime.now().toSeconds();
+  }
 }

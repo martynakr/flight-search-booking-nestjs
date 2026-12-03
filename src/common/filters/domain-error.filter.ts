@@ -39,7 +39,12 @@ export class DomainErrorFilter implements ExceptionFilter {
       return new UnprocessableEntityException(error.message);
     }
     if (error instanceof ConflictError) {
-      return new ConflictException(error.message);
+      return new ConflictException({
+        statusCode: 409,
+        error: error.code,
+        message: error.message,
+        ...error.details,
+      });
     }
     return new BadRequestException(error.message);
   }

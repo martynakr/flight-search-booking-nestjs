@@ -64,11 +64,11 @@ DynamoDB tables have a partition key and can have a sort key.
 - The **sort key** keeps items in order inside one partition key. This allows range queries, like "all of December".
 - The two **together** must be unique.
 
-| Table      | Partition key  | Sort key        | Status        |
-| ---------- | -------------- | --------------- | ------------- |
-| `flights`  | `flightNumber` | `departureDate` | Built         |
-| `bookings` | `bookingRef`   | none            | Built         |
-| `quotes`   | `quoteId`      | none            | Not built yet |
+| Table      | Partition key  | Sort key        | Status |
+| ---------- | -------------- | --------------- | ------ |
+| `flights`  | `flightNumber` | `departureDate` | Built  |
+| `bookings` | `bookingRef`   | none            | Built  |
+| `quotes`   | `quoteId`      | none            | Built  |
 
 ### `flights` table
 
@@ -119,7 +119,9 @@ The reference alone is not enough, because it is short and could be guessed.
 
 ### `quotes` table
 
-A quote holds the live price of one flight for 15 minutes. It is used by the booking. See [Price changes and quotes](#2-price-changes-and-quotes).
+A quote records the live price of one flight that the user saw. It is used by the booking for 15 minutes. See [Price changes and quotes](#2-price-changes-and-quotes).
+
+A quote is a price **check**, not a price **lock**. If the flight price changes, even within the 15 minutes, the booking fails and the user is asked again.
 
 | Field           | Example        | Notes                                          |
 | --------------- | -------------- | ---------------------------------------------- |
@@ -144,10 +146,14 @@ After that time, DynamoDB deletes the item by itself, for free.
 
 A booking changes two tables at once, in one DynamoDB transaction (`TransactWriteItems`):
 
-1. `flights`: take one seat, only if `seatsAvailable > 0`
+1. `flights`: take one seat, only if `seatsAvailable > 0` and `priceCents` is still the quoted price
 2. `bookings`: create the booking with status `PENDING_PAYMENT`, only if `bookingRef` does not exist yet
 
-Either both happen or neither does. Two people cannot get the last seat.
+Either both happen or neither does. Two people cannot get the last seat, and nobody books at a price they did not see.
+
+If the flight condition fails, DynamoDB does not say which part failed.
+So the update uses `ReturnValuesOnConditionCheckFailure: 'ALL_OLD'`, which returns the flight as it is now.
+No seats left means `SOLD_OUT`. Otherwise the price changed.
 
 A new booking holds the seat, but is not paid for yet. It becomes `CONFIRMED` after payment, or `CANCELLED` if payment fails. See [Payments](#4-payments).
 
@@ -244,37 +250,91 @@ Example response:
 | Airport is not known                | `400`  | `Unknown airport: XYZ`                          |
 | Date is in the past at the origin   | `400`  | `date must not be in the past`                  |
 
-### `POST /bookings`
+### `POST /quotes`
 
-Takes one seat and creates a booking. See [Booking a seat safely](#booking-a-seat-safely).
+Reads the live price of a flight from DynamoDB and saves it as a quote, which a booking can use for 15 minutes. The price is not locked. See [Price changes and quotes](#2-price-changes-and-quotes).
+
+```json
+{ "flightNumber": "QF401", "departureDate": "2026-12-05" }
+```
+
+Example response:
 
 ```json
 {
+  "quoteId": "a1bff2ef-f0e3-4ab0-bf9a-5920d7e8924e",
   "flightNumber": "QF401",
-  "departureDate": "2026-12-01",
+  "departureDate": "2026-12-05",
+  "priceCents": 15900,
+  "currency": "USD",
+  "expiresAt": 1796089913
+}
+```
+
+`expiresAt` is a Unix time in seconds.
+
+| Problem                       | Status | Message                                |
+| ----------------------------- | ------ | -------------------------------------- |
+| A field is missing or invalid | `400`  | From validation                        |
+| The flight does not exist     | `422`  | `Flight QF401 on 2026-12-05 not found` |
+| The flight has departed       | `422`  | `Flight has already departed`          |
+
+### `POST /bookings`
+
+Takes one seat at the quoted price and creates a booking. See [Booking a seat safely](#booking-a-seat-safely).
+
+```json
+{
+  "quoteId": "a1bff2ef-f0e3-4ab0-bf9a-5920d7e8924e",
   "passengerFirstName": "Anna",
   "passengerLastName": "Smith",
   "contactEmail": "anna@example.com"
 }
 ```
 
+The flight and the price come from the quote, so they are not sent again.
+
 The response is the booking, with its `bookingRef`, `status`, `priceCents` and `currency`.
 The status is always `PENDING_PAYMENT`. The booking is paid for in a separate step.
 
-| Problem                       | Status | Message                                |
-| ----------------------------- | ------ | -------------------------------------- |
-| A field is missing or invalid | `400`  | From validation                        |
-| The flight does not exist     | `422`  | `Flight QF401 on 2026-12-01 not found` |
-| The flight has departed       | `422`  | `Flight has already departed`          |
-| No seats left                 | `409`  | `No seats left on this flight`         |
+| Problem                       | Status | `error`         | New quote |
+| ----------------------------- | ------ | --------------- | --------- |
+| A field is missing or invalid | `400`  | `Bad Request`   | No        |
+| The quote does not exist      | `404`  | `Not Found`     | No        |
+| The quote has expired         | `409`  | `QUOTE_EXPIRED` | Yes       |
+| The price has changed         | `409`  | `PRICE_CHANGED` | Yes       |
+| No seats left                 | `409`  | `SOLD_OUT`      | No        |
+
+A `409` with a new quote looks like this:
+
+```json
+{
+  "statusCode": 409,
+  "error": "PRICE_CHANGED",
+  "message": "The price of this flight has changed",
+  "oldPriceCents": 15900,
+  "newQuote": {
+    "quoteId": "5b7845f0-c2f4-4b28-b25a-bebc4cc24dfb",
+    "flightNumber": "QF401",
+    "departureDate": "2026-12-06",
+    "priceCents": 17900,
+    "currency": "USD",
+    "expiresAt": 1796097039
+  }
+}
+```
+
+The frontend checks `error`, not `message`. The message is for people and can change.
+
+A quote that is not found can also mean it expired and TTL already deleted it. The frontend then asks for a new quote with `POST /quotes`.
 
 ## Known issues
 
-### The booking does not check the price
+### A quote can be used more than once
 
-`POST /bookings` uses the price in DynamoDB at the moment of booking. The user may have seen a different price in search.
+The same `quoteId` can book several seats, for example after a double click.
 
-**Future fix:** quotes. See [Price changes and quotes](#2-price-changes-and-quotes).
+**Future fix:** idempotency on `POST /bookings`. See [Retries must be safe](#retries-must-be-safe).
 
 ### Seeding is slow
 
@@ -311,13 +371,27 @@ The next parts follow what a real flight booking app does. Each part uses the on
 Prices in search come from Elasticsearch, so they can be a little old.
 A **quote** checks the live price in DynamoDB before booking.
 
+- Done: the `quotes` table with TTL, `POST /quotes`, and `POST /bookings` with a `quoteId`.
+
 1. The user picks a flight. The frontend calls `POST /quotes` with the flight number and date.
-2. The API reads the live price and saves a quote. It is valid for 15 minutes.
+2. The API reads the live price and saves a quote. A booking can use it for 15 minutes.
 3. The frontend calls `POST /bookings` with the `quoteId` and the passenger details.
 4. The API checks that the quote has not expired.
 5. The transaction takes a seat only if `priceCents` in `flights` is still the quoted price.
 
 The price check is part of the transaction, so the price cannot change between the check and taking the seat.
+
+#### A price check, not a price lock
+
+The quote does **not** promise the price for 15 minutes. If the flight price changes, the booking fails with `PRICE_CHANGED`, even one minute after the quote.
+
+- The quote answers one question: "Is the user about to pay the price they saw?"
+- The 15 minutes only limits how old that check can be. After that, the price is checked again.
+- This is how most airlines and travel sites work. Fares change often, and a price is only final when the booking is made.
+
+The other option is a price **lock**: the booking always uses the quoted price, and only seats are checked.
+That is easier for the user, but the business sells the seat at the old price when the price goes up.
+Airlines usually offer that only as a paid "fare hold".
 
 #### When the quote has expired or the price changed
 
