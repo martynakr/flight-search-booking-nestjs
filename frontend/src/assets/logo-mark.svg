@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="flightsearch">
+  <rect width="48" height="48" rx="12" fill="#1d7c4f"/>
+  <circle cx="21" cy="21" r="11" fill="none" stroke="#ffffff" stroke-width="4"/>
+  <line x1="29.5" y1="29.5" x2="37" y2="37" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <path transform="translate(21 21) rotate(45) scale(0.62) translate(-12 -12)" fill="#a3e635" d="M12 2c1 0 1.6 1 1.6 2.2v5.3l7.4 4.3v2l-7.4-2.3v4.6l2.4 1.8v1.6L12 20.6 8 21.5v-1.6l2.4-1.8v-4.6L3 15.8v-2l7.4-4.3V4.2C10.4 3 11 2 12 2z"/>
+</svg>
