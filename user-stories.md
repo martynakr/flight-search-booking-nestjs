@@ -22,6 +22,7 @@ The status is for the API only. The frontend is not built yet.
 | 11  | The user does not pay     | Not built yet |
 | 12  | Get the e-ticket          | Not built yet |
 | 13  | Find a booking            | Not built yet |
+| 14  | Find an airport by name   | Not built yet |
 
 ## 1. Search flights
 
@@ -170,3 +171,20 @@ This is like the ticketing time limit that airlines use.
 - A wrong reference and a wrong last name show the same "Booking not found" message.
 
 API: `GET /bookings/:ref?lastName=Smith`
+
+## 14. Find an airport by name
+
+**As a** traveller, **I want to** type a city or airport name, even with a typo, **so that** I do not need to know airport codes.
+
+- The user types in the origin or destination box. Matches are shown after 2 letters.
+- A match can be on the city, the airport name or the code: `melb`, `Tullamarine` and `MEL` all find Melbourne.
+- Small typos still match: `Melbourn` and `Sydeny` work.
+- A city with more than one airport shows all of them: `Melbourne` shows MEL and AVV.
+- An exact code match is shown first, then the closest matches. At most 10 are shown.
+- Upper and lower case do not matter.
+- No match shows "No airports found", not an error.
+- Picking a match fills in the airport code for the search in story 1.
+
+API: `GET /airports/search?q=melb`
+
+Note: Elasticsearch does the fuzzy match with `fuzziness: AUTO`. This allows 1 typo in words of 3 to 5 letters, and 2 typos in longer words. Words of 1 or 2 letters must match exactly.
